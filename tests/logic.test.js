@@ -220,6 +220,18 @@ t('지난 달은 본 시험만, 이번 달은 듣는 반 시험 전부 보임', 
   assert.ok(ids.includes(old.id), '지난 달이라도 본 시험은 보임');
   H('deleteResult', { token, exam: old.id, code: 'TR520615' }); H('deleteExam', { token, exam: old.id }); H('deleteExam', { token, exam: now.id });
 });
+t('수업 기준 이번 달: 달력 11월이 12/1 에 끝나면 12/1 까지는 11월 숙제(안 낸 것)가 보이고, 12/2 부터는 안 보임', () => {
+  let now = new Date('2026-12-01T19:00:00+09:00');
+  const e = Mock.seed(Mock.createEnv({ now: () => now })), X = (a, p) => Logic.handle(e, a, auto(e, a, p));
+  e._tables['달력'] = [{ '월': '2026-11', '개강': '2026-11-01', '종강': '2026-12-01', '휴강': '', '메모': '' }, { '월': '2026-12', '개강': '2026-12-02', '종강': '2026-12-30', '휴강': '', '메모': '' }];
+  const tk = X('adminLogin', { password: 'demo', dev: 'l' }).data.token;
+  const h = X('addHomework', { token: tk, cls: 'GN-HM', label: '정치 4주차 일문일답', total: 30, month: '2026-11' });
+  assert.ok(h.ok, h.error);
+  const see = () => { const v = X('login', { code: 'TR520615', dev: 'cm' }).data; return [v.courseMonth, v.classes.filter(c => c.code === 'GN-HM')[0].hw.some(x => x.id === h.data.id)]; };
+  assert.deepStrictEqual(see(), ['2026-11', true], '12/1 = 11월 수업 마지막 날');
+  now = new Date('2026-12-02T09:00:00+09:00');
+  assert.deepStrictEqual(see(), ['2026-12', false], '12/2 = 12월 수업');
+});
 let hw;
 t('숙제 등록·사진 제출·마무리·확인', () => {
   hw = H('addHomework', { token, cls: 'GN-HM', label: '1주차 숙제', book: '문제집', p0: 20, p1: 29, total: 51, month: '2026-11' }).data;

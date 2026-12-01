@@ -312,7 +312,7 @@ var Logic = (function () {
     '계획서머리': ['월', '반종류', '과목', '반', '부제', '강의명', '강의목표', '담당강사', '연락처', '강의기간', '강의시간', '강의실', '교재', '질문시간', '질문방법', '평가방법']
   };
   /** 서버·화면 코드 버전 — tools/sync-gas.sh 가 core.js·logic.js·Code.gs 내용으로 자동으로 바꿈. 화면이 서버 응답의 ver 와 비교해 다르면 경고 */
-  var VERSION = '30cdea792e';
+  var VERSION = '343a91bc68';
   /** 숫자로 바뀌면 안 되는 열(앞자리 0, 긴 숫자열) — Code.gs 가 텍스트 서식으로 고정 */
   var TEXT_COLS = ['시험지ID', '일련번호', '번호', '정답', '답안', '오답답안', '틀린번호', '반코드', '시험ID', '숙제ID', '파일ID', '월', '시험일', '개강', '종강', '휴강', '마감'];
   var STU_TTL = 6 * 3600;            // 학생 로그인 열쇠 유효 시간
@@ -359,6 +359,13 @@ var Logic = (function () {
       });
       return out;
     });
+  }
+  /** 수업 기준 이번 달 (2026-12-01 선생님): 「달력」의 개강~종강 안에 오늘이 들어 있는 달. 11월 수업이 12/1 에 끝나면 12/1 까지는 11월.
+   *  달력에 오늘이 없으면 달력상 이번 달. 학생 화면의 「이번 달」 시험·숙제(안 낸 숙제가 보이는 달)·기출 입력 달이 이것을 따름 */
+  function courseMonth(env) {
+    var now = env.now(), today = C.dateOf(now), cal = calendar(env), hit = '';
+    Object.keys(cal).forEach(function (m) { if (m.charAt(0) !== '_' && cal[m].start <= today && today <= cal[m].end && (!hit || m < hit)) hit = m; });
+    return hit || C.monthOf(now);
   }
   function normDate(v) { var m = /(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})/.exec(S(v)); return m ? m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2) : ''; }
   /** 원생명단 + 수강 → [{code, name, classes, active, status, issued}]  (active = 상태가 「차단」이 아님) */
@@ -634,7 +641,7 @@ var Logic = (function () {
   function subjWord(label) { var w = S(label).split(' ')[0]; return w === '현대사회' ? '현사' : w === '세계사' ? '역사' : w; }
   /** 학생이 이번 달 입력할 수 있는 과목: 내 단풀반의 이번 달 과목만 (그 반에 과목이 아직 없으면 제한 없음 '*') — 2026-10-25 사용자: 자기 반만 */
   function practiceSubjects(env, stu, kinds) {
-    var month = C.monthOf(env.now()), out = {}, open = false;
+    var month = courseMonth(env), out = {}, open = false;
     danpulClasses(env, stu, kinds).forEach(function (cc) {
       var found = false;
       exams(env).concat(homework(env)).forEach(function (x) { if (x.cls === cc && x.month === month && /^(경제|정치|지리|현사|현대사회|역사|세계사)\s/.test(S(x.label))) { out[subjWord(x.label)] = 1; found = true; } });
@@ -663,7 +670,7 @@ var Logic = (function () {
     var pp = practicePapers(env).filter(function (x) { return x.id === S(p.paper); })[0];
     if (!pp) return fail('시험지를 찾지 못했어요.');
     if (!practiceAllowed(env, stu)(pp)) return fail('내 단풀반 과목의 기출만 입력할 수 있어요.');
-    var month = C.monthOf(env.now()), ex = exams(env);
+    var month = courseMonth(env), ex = exams(env);
     // 이번 달 이 과목 시험이 이미 있는 내 단풀반을 먼저, 없으면 첫 단풀반
     var e = null;
     mine.forEach(function (cc) { if (!e) e = ex.filter(function (x) { return x.cls === cc && x.month === month && x.label === pp.label; })[0] || null; });
@@ -718,7 +725,7 @@ var Logic = (function () {
   function studentView(env, stu) {
     var showKey = S(env.props.get('SHOW_KEY')) === 'Y';
     var cls = classes(env), ex = exams(env), rs = results(env), hw = homework(env), subs = hwSubs(env);
-    var curMonth = C.monthOf(env.now()), nowStamp = stamp(env);
+    var curMonth = courseMonth(env), nowStamp = stamp(env);
     // 한 번 훑어서 색인을 만들어 둠 (시험마다 결과 전체를 다시 훑지 않게)
     var kindOfCls = {}, exById = {}, hwById = {}, byExam = {}, cum = {}, mySub = {};
     cls.forEach(function (c) { kindOfCls[c.code] = c.kind; });
@@ -764,7 +771,7 @@ var Logic = (function () {
       });
     } catch (err2) { realMonth = {}; }
     return {
-      name: stu.name, code: stu.code, subj: subjInfo, realMonth: realMonth,
+      name: stu.name, code: stu.code, subj: subjInfo, realMonth: realMonth, courseMonth: curMonth,
       danpul: danpulClasses(env, stu).length > 0 ? practiceSubjects(env, stu) : [],
       pracBy: { '개념': danpulClasses(env, stu, ['개념']).length ? practiceSubjects(env, stu, ['개념']) : [], '단풀': danpulClasses(env, stu, ['단풀']).length ? practiceSubjects(env, stu, ['단풀']) : [] },
       classes: cls.filter(function (c) { return mine.indexOf(c.code) >= 0; }).sort(function (a, b) {

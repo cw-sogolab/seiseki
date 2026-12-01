@@ -48,8 +48,11 @@
   }
 
   /** 이번 달 (한국 시간). 선생님이 다음 달 시험·숙제를 미리 등록해 둬도 학생에게는 그 달이 시작되기 전까지 안 보이게 */
-  function thisMonth() { var d = new Date(Date.now() + 9 * 3600 * 1000); return d.toISOString().slice(0, 7); }
+  /* 이번 달 = 서버가 준 수업 기준 달(달력 개강~종강, 2026-12-01). 없으면 달력상 이번 달 (한국 시간) */
+  var CM = '';
+  function thisMonth() { if (CM) return CM; var d = new Date(Date.now() + 9 * 3600 * 1000); return d.toISOString().slice(0, 7); }
   function show(data) {
+    CM = /^\d{4}-\d{2}$/.test(String(data && data.courseMonth || '')) ? data.courseMonth : '';
     var tm = thisMonth();
     (data.classes || []).forEach(function (c) {
       c.tests = (c.tests || []).filter(function (t) { return !t.month || t.month <= tm; });
@@ -798,5 +801,14 @@
     // 지난번 화면을 바로 보여 주고(기다리지 않게), 뒤에서 새로 불러와 바꿈
     if (keep && keep.v && keep.v.code === saved) { code = saved; show(keep.v); login(saved, true); }
     else login(saved);
-  } else Api.warm();   // 번호를 치는 동안 서버를 미리 깨워 둠
+  } else {
+    // 스토어 사이트에서 넘어온 번호(#sid=번호): 주소 조각은 서버로 가지 않음. 바로 지우고 조회 (기억하기는 켜지 않음)
+    var hm = /[#&]sid=([A-Za-z0-9 -]{6,12})/.exec(location.hash);
+    if (hm) {
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+      var hc = Core.normCode(hm[1]);
+      if (Core.isValidCode(hc)) { $('#sid').value = Core.fmtCode(hc); login(hc); return; }
+    }
+    Api.warm();   // 번호를 치는 동안 서버를 미리 깨워 둠
+  }
 })();
