@@ -342,7 +342,8 @@
     if (av !== null && my !== null) cells.push(st('우리반 평균', av + '%', my !== null ? (my - av >= 0 ? '+' : '') + Math.round((my - av) * 10) / 10 + '%p' : ''));
     if (t.cum && my !== null) cells.push(st('누적 평균', t.cum.pct + '%', t.cum.n + '명'));   // 내가 아직 안 본 시험에는 안 붙임 (2026-10-26 사용자)
     if (t.conv !== null) cells.push(st('환산점수', t.conv, t.convAvg !== null ? '우리반 평균 ' + Math.round(t.convAvg) : ''));
-    if (!noDate && t.date) h += '<p class="meta">' + esc(UI.dateLabel(t.date)) + '</p>';
+    var dd = t.at || (t.score !== null && t.at === undefined ? t.date : '');   // 성적 입력일 (옛 서버면 시험일)
+    if (!noDate && dd) h += '<p class="meta">' + esc(UI.dateLabel(dd)) + '</p>';
     if (cells.length) h += '<div class="stats">' + cells.join('') + '</div>';
     if (!noWrong) h += wrongBlock(t);
     if (prac && t.score === null) h += '<div class="upbox"></div>';
